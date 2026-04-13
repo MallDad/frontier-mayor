@@ -356,8 +356,8 @@ function renderResources() {
   const resources = [
     ["Citizens", game.citizens, "working people"],
     ["Militia", game.militia, game.guardMode === "farms" ? "guarding farms" : "guarding town"],
-    ["Stone", game.stone, "building stock"],
     ["Wood", game.wood, "building stock"],
+    ["Stone", game.stone, "building stock"],
     ["Food", game.food, `+${income} / -${upkeep} weekly`],
     ["Farms", activeFarms(), `${burnedFarms()} burned, ${damagedFarms()} damaged, ${game.farmLaborNeed} workers/farm`],
     ["Security", game.security, "defensive readiness"],
