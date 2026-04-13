@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Frontier Mayor</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <section class="council">
+      <article class="decision-panel">
+        <p class="eyebrow">Council matter</p>
+        <h2 id="eventTitle">The First Morning</h2>
+        <p id="eventText" class="body-copy"></p>
+        <div id="eventChoices" class="choice-grid"></div>
+      </article>
+
+      <article class="decision-panel">
+        <p class="eyebrow">Mayor action</p>
+        <h2>Order of the Week</h2>
+        <div id="actionChoices" class="choice-grid"></div>
+        <button id="endWeekBtn" class="primary-action" type="button">End Week</button>
+      </article>
+
+      <article class="ledger">
+        <p class="eyebrow">Town record</p>
+        <h2>Ledger</h2>
+        <div id="log" class="log" aria-live="polite"></div>
+        <button id="newGameBtn" class="quiet-action" type="button">New Town</button>
+      </article>
+    </section>
+
+    <section class="map-stage" aria-label="Frontier map">
+      <section class="hud" aria-label="Town status">
+        <div>
+          <p class="eyebrow">Week <span id="weekText">1</span></p>
+          <p id="statusLine" class="status-line"></p>
+        </div>
+        <div id="resourceGrid" class="resource-grid"></div>
+      </section>
+      <div id="map" class="map"></div>
+    </section>
+  </main>
+
+  <script src="js/game.js"></script>
+</body>
+</html>
