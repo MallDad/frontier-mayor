@@ -30,6 +30,10 @@ const chance = percent => Math.random() * 100 < percent;
 const activeFarms = () => game.farms.filter(f => f.state === "active").length;
 const damagedFarms = () => game.farms.filter(f => f.state === "damaged").length;
 const burnedFarms = () => game.farms.filter(f => f.state === "burned").length;
+const workingFarms = () => activeFarms() + damagedFarms();
+const surplusCitizens = () => Math.max(0, game.citizens - workingFarms() * game.farmLaborNeed);
+const surplusWorkCrewBonus = () => Math.min(4, Math.floor(surplusCitizens() / 10));
+const surplusFarmDefenseBonus = () => Math.min(2, Math.floor(surplusCitizens() / 10));
 
 function addLog(text) {
   game.log.unshift(text);
@@ -52,12 +56,12 @@ function targetFarm() {
 function raidFarm(force = "normal") {
   const farm = targetFarm();
   if (!farm) return "The goblins found no working farm to burn.";
-  const farmCount = Math.max(1, activeFarms() + damagedFarms());
+  const farmCount = Math.max(1, workingFarms());
   const patrolSize = Math.max(2, Math.ceil(farmCount / 3));
   const guards = game.guardMode === "farms" ? Math.floor(game.militia / patrolSize) : 0;
   const warning = game.buildings.watchtower ? 1 : 0;
   const armed = game.buildings.armoury && guards > 0 ? 1 : 0;
-  const saved = Math.min(5, guards + warning + armed);
+  const saved = Math.min(5, guards + warning + armed + surplusFarmDefenseBonus());
   const citizenLoss = Math.max(0, (force === "large" ? 7 : 5) - saved);
   const militiaLoss = Math.min(guards, Array.from({ length: guards }).filter(() => chance(50)).length);
   farm.state = force === "large" || saved < 2 ? "burned" : "damaged";
@@ -303,24 +307,27 @@ function actionChoices() {
       modify({ wood: -8, stone: -4, food: -14, morale: 2 });
       addLog(`Better tools and ditches mean each farm now needs ${game.farmLaborNeed} citizens for full production.`);
     }},
-    { title: "Gather building material", detail: "Gain wood and stone. Slightly reduce food production focus.", apply: () => {
-      const wood = roll(5, 10), stone = roll(2, 5);
+    { title: "Gather building material", detail: "Gain wood and stone. Surplus citizens improve the work crews.", apply: () => {
+      const bonus = surplusWorkCrewBonus();
+      const wood = roll(5, 10) + bonus, stone = roll(2, 5) + bonus;
       modify({ wood, stone, food: -4 });
       addLog(`Work crews gathered ${wood} wood and ${stone} stone.`);
     }},
-    { title: "Build watchtower", detail: "Cost 8 wood and 3 stone. Improves warning and farm defense.", disabled: () => game.buildings.watchtower || game.wood < 8 || game.stone < 3, apply: () => { game.buildings.watchtower = true; game.threatKnown = true; modify({ wood: -8, stone: -3, security: 10 }); addLog("A watchtower rose over the eastern road."); }},
-    { title: "Build barracks", detail: "Cost 12 wood and 4 stone. Trains militia faster.", disabled: () => game.buildings.barracks || game.wood < 12 || game.stone < 4, apply: () => { game.buildings.barracks = true; modify({ wood: -12, stone: -4, security: 6 }); addLog("The old hay barn became a barracks."); }},
-    { title: "Build palisade", detail: "Cost 14 wood and 7 stone. Protects the town, not the farms.", disabled: () => game.buildings.palisade || game.wood < 14 || game.stone < 7, apply: () => { game.buildings.palisade = true; modify({ wood: -14, stone: -7, security: 16 }); addLog("A palisade now rings the town center."); }},
-    { title: "Build granary", detail: "Cost 10 wood and 6 stone. Improves food storage.", disabled: () => game.buildings.granary || game.wood < 10 || game.stone < 6, apply: () => { game.buildings.granary = true; modify({ wood: -10, stone: -6, morale: 6 }); addLog("A new granary gave the town somewhere dry to keep hope."); }},
-    { title: "Forge militia arms", detail: "Cost 8 wood and 8 stone. Militia perform better in fights.", disabled: () => game.buildings.armoury || game.wood < 8 || game.stone < 8, apply: () => { game.buildings.armoury = true; modify({ wood: -8, stone: -8, security: 10 }); addLog("The militia received shields, spearheads, and mail scraps."); }},
+    { title: "Build watchtower", detail: "Cost 8 wood and 3 stone. Improves warning and farm defense.", complete: () => game.buildings.watchtower, completeLabel: "Built", disabled: () => game.buildings.watchtower || game.wood < 8 || game.stone < 3, apply: () => { game.buildings.watchtower = true; game.threatKnown = true; modify({ wood: -8, stone: -3, security: 10 }); addLog("A watchtower rose over the eastern road."); }},
+    { title: "Build barracks", detail: "Cost 12 wood and 4 stone. Trains militia faster.", complete: () => game.buildings.barracks, completeLabel: "Built", disabled: () => game.buildings.barracks || game.wood < 12 || game.stone < 4, apply: () => { game.buildings.barracks = true; modify({ wood: -12, stone: -4, security: 6 }); addLog("The old hay barn became a barracks."); }},
+    { title: "Build palisade", detail: "Cost 14 wood and 7 stone. Protects the town, not the farms.", complete: () => game.buildings.palisade, completeLabel: "Built", disabled: () => game.buildings.palisade || game.wood < 14 || game.stone < 7, apply: () => { game.buildings.palisade = true; modify({ wood: -14, stone: -7, security: 16 }); addLog("A palisade now rings the town center."); }},
+    { title: "Build granary", detail: "Cost 10 wood and 6 stone. Improves food storage.", complete: () => game.buildings.granary, completeLabel: "Built", disabled: () => game.buildings.granary || game.wood < 10 || game.stone < 6, apply: () => { game.buildings.granary = true; modify({ wood: -10, stone: -6, morale: 6 }); addLog("A new granary gave the town somewhere dry to keep hope."); }},
+    { title: "Dig irrigation ditches", detail: "Cost 10 wood, 8 stone, and 12 food. Active farms produce +1 food each.", complete: () => game.buildings.irrigation, completeLabel: "Dug", disabled: () => game.buildings.irrigation || game.wood < 10 || game.stone < 8 || game.food < 12, apply: () => { game.buildings.irrigation = true; modify({ wood: -10, stone: -8, food: -12, morale: 3 }); addLog("Fresh ditches carried water through the fields."); }},
+    { title: "Forge militia arms", detail: "Cost 8 wood and 8 stone. Militia perform better in fights.", complete: () => game.buildings.armoury, completeLabel: "Forged", disabled: () => game.buildings.armoury || game.wood < 8 || game.stone < 8, apply: () => { game.buildings.armoury = true; modify({ wood: -8, stone: -8, security: 10 }); addLog("The militia received shields, spearheads, and mail scraps."); }},
   ];
 }
 
 function foodIncome() {
-  const workingFarms = activeFarms() + damagedFarms();
-  if (workingFarms === 0) return 0;
-  const baseYield = activeFarms() * 6 + damagedFarms() * 3;
-  const staffRatio = clamp(game.citizens / (workingFarms * game.farmLaborNeed), 0.35, 1);
+  const farmCount = workingFarms();
+  if (farmCount === 0) return 0;
+  const activeYield = game.buildings.irrigation ? 7 : 6;
+  const baseYield = activeFarms() * activeYield + damagedFarms() * 3;
+  const staffRatio = clamp(game.citizens / (farmCount * game.farmLaborNeed), 0.35, 1);
   return Math.floor(baseYield * staffRatio) + (game.buildings.granary ? 4 : 0);
 }
 
@@ -371,9 +378,10 @@ function renderResources() {
 function choiceButton(choice, locked, onClick) {
   const button = document.createElement("button");
   const detail = typeof choice.detail === "function" ? choice.detail() : choice.detail;
+  const complete = choice.complete && choice.complete();
   button.type = "button";
-  button.className = "choice";
-  button.innerHTML = `<strong>${choice.title}</strong><span>${detail}</span>`;
+  button.className = complete ? "choice completed" : "choice";
+  button.innerHTML = `<strong>${choice.title}${complete ? `<span class="choice-status">${choice.completeLabel || "Complete"}</span>` : ""}</strong><span>${detail}</span>`;
   button.disabled = locked || (choice.disabled && choice.disabled());
   button.addEventListener("click", onClick);
   return button;
@@ -478,7 +486,7 @@ function newGame() {
     eventDone: false,
     actionDone: false,
     over: false,
-    buildings: { palisade: false, watchtower: false, barracks: false, granary: false, armoury: false },
+    buildings: { palisade: false, watchtower: false, barracks: false, granary: false, irrigation: false, armoury: false },
     farmLaborNeed: 5,
     farms: Array.from({ length: 10 }, (_, index) => ({ id: index + 1, state: index === 0 ? "burned" : "active" })),
     event: null,
